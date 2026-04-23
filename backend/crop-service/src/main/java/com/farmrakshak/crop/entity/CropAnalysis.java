@@ -16,6 +16,12 @@ public class CropAnalysis {
     @Column(name = "upload_id", nullable = false, unique = true)
     private UUID uploadId;
 
+    @Column(name = "crop_name", length = 100)
+    private String cropName;
+
+    @Column(name = "farm_crop_id")
+    private UUID farmCropId;
+
     @Column(name = "disease_name", length = 200)
     private String diseaseName;
 

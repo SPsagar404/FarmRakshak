@@ -232,7 +232,20 @@ public class AIAdvisoryService {
             for (CropContext crop : crops) {
                 List<CropContext.DiseaseRecord> records = diseases.stream()
                         .filter(d -> d.get("diseaseName") != null)
-                        .filter(d -> crop.getCropId() != null && crop.getCropId().equals(getStr(d, "userCropId")))
+                        .filter(d -> {
+                            // Match by cropId (exact)
+                            if (crop.getCropId() != null && crop.getCropId().equals(getStr(d, "userCropId"))) {
+                                return true;
+                            }
+                            // Match by crop name (fuzzy — "Rice" matches "Rice (Oryza sativa)")
+                            String diseaseCropName = getStr(d, "cropName");
+                            if (diseaseCropName != null && crop.getCropName() != null) {
+                                String a = crop.getCropName().trim().toLowerCase();
+                                String b = diseaseCropName.trim().toLowerCase();
+                                return a.equals(b) || b.contains(a) || a.contains(b);
+                            }
+                            return false;
+                        })
                         .map(d -> CropContext.DiseaseRecord.builder()
                                 .diseaseName(getStr(d, "diseaseName"))
                                 .confidence(getDbl(d, "confidence"))

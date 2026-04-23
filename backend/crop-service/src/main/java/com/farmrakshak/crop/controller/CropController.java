@@ -57,6 +57,32 @@ public class CropController {
     }
 
     /**
+     * Returns matching FarmCrops for the detected crop in the analysis.
+     * Frontend calls this to show a farm selector when multiple farms grow the same crop.
+     */
+    @GetMapping("/analysis/{id}/matching-crops")
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getMatchingCrops(
+            @PathVariable UUID id,
+            @RequestHeader("X-User-Id") String userId) {
+        List<Map<String, Object>> matches = cropService.getMatchingFarmCrops(id, UUID.fromString(userId));
+        return ResponseEntity.ok(ApiResponse.success(matches));
+    }
+
+    /**
+     * Manually links an analysis result to a specific FarmCrop.
+     * Called when user selects which farm this crop belongs to.
+     */
+    @PutMapping("/analysis/{id}/link-crop")
+    public ResponseEntity<ApiResponse<Void>> linkCrop(
+            @PathVariable UUID id,
+            @RequestBody Map<String, String> body,
+            @RequestHeader("X-User-Id") String userId) {
+        UUID farmCropId = UUID.fromString(body.get("farmCropId"));
+        cropService.linkAnalysisToFarmCrop(id, farmCropId, UUID.fromString(userId));
+        return ResponseEntity.ok(ApiResponse.success(null, "Analysis linked to farm crop"));
+    }
+
+    /**
      * Internal endpoint for advisory-service — returns disease history for a user.
      */
     @GetMapping("/internal/disease-history")
@@ -75,6 +101,7 @@ public class CropController {
                     }
                     analysisRepository.findByUploadId(upload.getId()).ifPresent(a -> {
                         item.put("diseaseName", a.getDiseaseName());
+                        item.put("cropName", a.getCropName());
                         item.put("confidence", a.getConfidence());
                         item.put("treatment", a.getTreatment());
                         item.put("prevention", a.getPrevention());
@@ -88,4 +115,3 @@ public class CropController {
         return ResponseEntity.ok(ApiResponse.success(history));
     }
 }
-

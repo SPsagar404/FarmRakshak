@@ -68,12 +68,14 @@ public class AiAnalysisService {
 
             // 3. Build Mistral vision API request
             String promptText = """
-                    You are an expert plant pathologist. Analyze this crop image for diseases, pests, or nutrient deficiencies.
+                    You are an expert plant pathologist and crop identifier. Analyze this crop image.
+                    First identify the crop/plant species, then check for diseases, pests, or nutrient deficiencies.
                     Respond ONLY with a valid JSON object (no markdown, no backticks):
                     {
+                      "cropName": "Name of the crop/plant (e.g., Tomato, Rice, Wheat, Cotton)",
                       "disease": "Name of disease or Healthy",
                       "confidence": 0.95,
-                      "description": "Short description of symptoms",
+                      "description": "Short description of symptoms observed",
                       "treatment": ["Treatment step 1", "Treatment step 2"],
                       "prevention": ["Prevention step 1", "Prevention step 2"]
                     }
@@ -119,10 +121,13 @@ public class AiAnalysisService {
             Map<String, Object> parsedRes = objectMapper.readValue(responseText, Map.class);
 
             // 6. Publish result
+            String detectedCrop = (String) parsedRes.get("cropName");
+
             AnalysisResultEvent resultEvent = AnalysisResultEvent.builder()
                     .analysisId(analysisId)
                     .userId(userId)
                     .status("COMPLETED")
+                    .cropName(detectedCrop)
                     .diseaseName((String) parsedRes.get("disease"))
                     .confidence(parsedRes.get("confidence") != null ? ((Number) parsedRes.get("confidence")).doubleValue() : null)
                     .description((String) parsedRes.get("description"))
@@ -132,11 +137,15 @@ public class AiAnalysisService {
 
             kafkaTemplate.send(KafkaTopics.ANALYSIS_RESULT_TOPIC, userId, resultEvent);
 
+            String notifBody = detectedCrop != null
+                    ? "Crop: " + detectedCrop + " — " + parsedRes.get("disease")
+                    : "Disease detected: " + parsedRes.get("disease");
+
             NotificationEvent notification = NotificationEvent.builder()
                     .userId(userId)
                     .type("ANALYSIS_COMPLETE")
                     .title("Crop Analysis Complete")
-                    .body("Disease detected: " + parsedRes.get("disease"))
+                    .body(notifBody)
                     .build();
             kafkaTemplate.send(KafkaTopics.NOTIFICATION_TOPIC, userId, notification);
 

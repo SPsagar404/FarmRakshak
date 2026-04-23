@@ -15,6 +15,7 @@ public class AnalysisResultEvent {
     private String analysisId;
     private String userId;
     private String status;
+    private String cropName;
     private String diseaseName;
     private Double confidence;
     private String description;
